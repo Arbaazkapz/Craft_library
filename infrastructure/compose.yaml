@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:17.12
+    environment:
+      POSTGRES_DB: craft
+      POSTGRES_USER: craft
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes: [craft:/var/lib/postgresql/data]
+    ports: ["127.0.0.1:5432:5432"]
+  cache:
+    image: redis:7.4-alpine
+    ports: ["127.0.0.1:6379:6379"]
+volumes:
+  craft:
