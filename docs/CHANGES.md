@@ -28,7 +28,7 @@ Reasons and evidence for each item are in DEFECT_REGISTER.md.
 
 ## Build and checks
 
-- `android-apk.yml` builds a debug APK, reports its identity and checksum, then starts it on an emulator.
+- `main.yml` builds a debug APK, reports its identity and checksum, then starts it on an emulator.
 - `checks.yml` runs backend tests on both databases, the vulnerability check, and the app analyzer and tests.
 - New helper scripts for the server address, APK inspection and emulator start. BUILD_APK.md explains the owner's steps.
 

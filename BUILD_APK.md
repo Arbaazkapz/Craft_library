@@ -4,7 +4,7 @@ GitHub builds the app for you. You do not need Android Studio, Flutter or Java o
 
 ## 1. Put the project on GitHub
 
-GitHub's web page accepts only 100 files at a time and this project has more, so use the free GitHub Desktop app.
+Use the free GitHub Desktop app. Uploading through the GitHub web page accepts only 100 files at a time and can leave out files whose names start with a dot, including the build instructions in `.github`.
 
 1. Extract the ZIP. You get a folder named `project-craft-library`. The folder must contain `README.md` and `.github` directly inside it.
 2. Install [GitHub Desktop](https://desktop.github.com) and sign in.
