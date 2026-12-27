@@ -1,1 +1,151 @@
+name: Build Android APK
 
+# Runs on every push to main, or by hand from Actions > Build Android APK > Run workflow.
+# Produces a debug APK for testing. It is not a Google Play release and needs no secrets.
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "Backend address ending in /api/v1. Leave empty for the emulator default."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Choose the backend address
+        env:
+          REQUESTED: ${{ inputs.api_url || vars.API_URL }}
+        run: |
+          address="$(bash scripts/check_api_url.sh debug "$REQUESTED")"
+          echo "API_URL=$address" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # The exact Flutter release this project was locked against. A moved tag stops the build.
+      - name: Install Flutter 3.50.4
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone --quiet --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git flutter
+          test "$(git -C flutter rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          flutter/bin/flutter config --no-analytics
+          flutter/bin/flutter --version
+
+      - name: Install the Android SDK parts Flutter 3.50.4 expects
+        run: |
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # yes is closed early by sdkmanager, which pipefail would report as a failure.
+          set +o pipefail
+          yes | "$manager" --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1" > sdk.log || { tail -40 sdk.log; exit 1; }
+
+      - name: Reuse downloaded packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.pub-cache
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-${{ hashFiles('mobile/pubspec.lock', 'mobile/android/**/*.kts', 'mobile/android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      # Android only installs an update signed with the same key. Keep one throwaway
+      # debug key per repository. If the cache expires, uninstall the old app first.
+      - name: Reuse the debug signing key
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-signing-key-v1
+
+      - name: Prepare signing and memory
+        run: |
+          mkdir -p ~/.android ~/.gradle
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
+          if [[ ! -f ~/.android/debug.keystore ]]; then
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android \
+              -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
+          # The project template allows Gradle 8 GB, more than a private repository runner has.
+          echo "org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=2G -XX:+HeapDumpOnOutOfMemoryError" >> ~/.gradle/gradle.properties
+
+      - name: Get the locked packages
+        working-directory: mobile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build
+        working-directory: mobile
+        run: flutter build apk --debug --dart-define=API="$API_URL"
+
+      - name: Inspect
+        id: inspect
+        run: |
+          version="$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' mobile/pubspec.yaml)"
+          apk="$RUNNER_TEMP/Project-Craft-Library-$version-debug.apk"
+          cp mobile/build/app/outputs/flutter-apk/app-debug.apk "$apk"
+          bash scripts/inspect_apk.sh "$apk" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Backend address: \`$API_URL\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+          echo "file=$(basename "$apk")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.inspect.outputs.apk }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+    outputs:
+      file: ${{ steps.inspect.outputs.file }}
+
+  emulator:
+    name: Start on an Android 14 emulator
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.apk.outputs.file }}
+          path: apk
+          # An APK is a ZIP file inside. Keep it whole.
+          skip-decompress: true
+      - name: Enable hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          script: bash scripts/device_smoke.sh apk
+      - name: Keep the screenshots and log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: emulator-evidence
+          path: evidence
+          if-no-files-found: warn
+          retention-days: 30

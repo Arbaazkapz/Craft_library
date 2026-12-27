@@ -1,0 +1,93 @@
+name: Checks
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: craft_test
+          POSTGRES_USER: craft
+          # Disposable database that exists only for this job.
+          POSTGRES_PASSWORD: disposable
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U craft" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: "8.4"
+          extensions: ctype, curl, dom, exif, fileinfo, gd, intl, mbstring, openssl, pcntl, pdo_pgsql, pdo_sqlite, tokenizer, xml, zip
+          coverage: none
+          tools: composer:v2
+      - name: Install FFmpeg
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: Install the locked packages
+        run: composer install --prefer-dist --no-interaction --no-progress
+      - name: Prepare a test key
+        run: |
+          cp .env.example .env
+          php artisan key:generate --quiet
+      - run: composer validate --no-check-publish
+      - run: vendor/bin/pint --test app bootstrap/app.php tests config routes database
+      - name: Tests on SQLite
+        run: vendor/bin/phpunit
+      - name: Tests on PostgreSQL
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: craft_test
+          DB_USERNAME: craft
+          DB_PASSWORD: disposable
+        run: vendor/bin/phpunit
+      - name: Known vulnerabilities
+        run: composer audit --locked
+
+  app:
+    name: Android app code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The exact Flutter release this project was locked against. A moved tag stops the build.
+      - name: Install Flutter 3.50.4
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone --quiet --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git flutter
+          test "$(git -C flutter rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          flutter/bin/flutter config --no-analytics
+          flutter/bin/flutter --version
+      - name: Install SQLite for the storage tests
+        run: sudo apt-get update -q && sudo apt-get install -y -q libsqlite3-dev
+      - run: flutter pub get --enforce-lockfile
+      - run: dart analyze
+      - run: flutter test
+      - name: Formatting
+        run: dart format --output=none --set-exit-if-changed lib test || echo "::warning::Run dart format lib test in the mobile folder and commit the result."
