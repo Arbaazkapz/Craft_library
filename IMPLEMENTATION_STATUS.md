@@ -1,4 +1,4 @@
-# Project Craft Library 0.3.1 · engineering preview
+# Project Craft Library 0.3.2 · engineering preview
 
 Packaged 27 December 2026. **Engineering Preview. Not production ready.** Public release remains blocked. No APK is included. GitHub builds it, see BUILD_APK.md.
 
@@ -17,7 +17,7 @@ No interaction is classified as Provider-validated or Device-validated.
 | Area | Evidence and boundary |
 |---|---|
 | Source preservation | 0.3.0 checksum recorded and committed unchanged before editing. Same architecture and package versions. No migration added or edited in 0.3.1. |
-| Backend tests | Verified locally on SQLite and PostgreSQL separately, each 36 tests and 829 assertions. Pint and Composer validation passed. See docs/TESTS.md. |
+| Backend tests | Verified locally on SQLite and PostgreSQL separately, each 39 tests and 851 assertions. Pint and Composer validation passed. See docs/TESTS.md. |
 | Customer-journey faults | Seventeen findings corrected in code. Eleven are proven by backend tests. The five that concern the app or its icon still need a build. See docs/DEFECT_REGISTER.md. |
 | Account links | Implemented verified-only login, 30-day tokens, resend, expiry, reset, link rotation and session revocation. Registration returns 202 and no token. Final password is chosen in the emailed form. Existing unverified users must verify. |
 | Offline integrity | Implemented SHA-256 rechecks, temporary file replacement, interrupted-write cleanup, account checks, guide availability and revocation handling after successful refresh. |
@@ -29,8 +29,9 @@ No interaction is classified as Provider-validated or Device-validated.
 
 | Area | Work completed | Remaining risk |
 |---|---|---|
-| App code | Version 0.3.1+4. Resilience fixes, new tests, syntax checked | The 0.3.0 app code passed its tests in the previous iteration. The 0.3.1 edits have not been analysed, tested or compiled. |
-| Android build | GitHub workflow for a debug APK and an emulator start, linted | The workflow has not run yet. Manifest merge, installation, memory, real accessibility and runtime behaviour remain unknown. |
+| App code | Version 0.3.2+5. Resilience fixes, new tests, syntax checked | The 0.3.0 app code passed its tests in the previous iteration. 0.3.1 compiled and opened on the owner's phone. The 0.3.2 edits have not been compiled. |
+| Android build | GitHub workflow for a debug APK and an emulator start, linted | The workflow produced a working APK for 0.3.1. Memory, real accessibility and runtime behaviour remain unknown. |
+| Test server | Hosting files, first accounts and startup rehearsed locally | Not deployed. The free plan loses its database after about 30 days. |
 | Video | Restricted Watch navigation, CSP, external fallback, pause and resume handling | Real player, cookie, redirect, restriction and referring-origin behaviour remain untested. Third-party player errors may appear inside the iframe. |
 | Play | Receipt ownership, acknowledgement reservation, confirmation retry, authenticated push checks and early void handling exercised with fakes | Store-side exactly-once behaviour, restart races, missed events and refunds need a real internal track. Reconciliation must be monitored. |
 | Privacy | Two-token revocation, queue dispatch, synchronous erasure, anonymisation and array mail tested separately | SMTP, background delivery failure recovery, remote device cleanup, legal retention and backup expiry unverified. Local logout preserves account-scoped state. Offline copies cannot be recalled immediately. |

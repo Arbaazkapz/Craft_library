@@ -1,3 +1,17 @@
+# Changes from 0.3.1 to 0.3.2
+
+The phone test showed that the app had no server to talk to. The default address existed only inside an emulator.
+
+- **Hosted test server.** `render.yaml`, `Dockerfile` and `docker/` start the server, database, queue and scheduler on Render's free plan. All launch switches stay off.
+- **One place for the address.** `mobile/server.txt` is compiled into the app unless a build supplies another address. The build warns when that server does not answer.
+- **Waking up.** The app waits up to two minutes for a sleeping server and says so. Having no internet is still reported at once.
+- **First accounts.** `studio:prepare` creates one owner and one tester from hosting settings. It never changes an existing account and never logs a password.
+- **No silent data loss.** A server without permanent storage refuses uploads.
+- **Browser uploads.** The server and checks now work without the hidden files that GitHub's web upload leaves out.
+- App 0.3.2+5: clearer message when account emails are unavailable, and spacing above the sign-in button.
+
+No migration and no package change. A server's own `TRUSTED_PROXY_IPS` may now contain `REMOTE_ADDR`, which trusts whichever machine connects. Use it only where nothing but the host's proxy can reach the server.
+
 # Changes from 0.3.0 to 0.3.1
 
 Reasons and evidence for each item are in DEFECT_REGISTER.md.

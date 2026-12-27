@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -69,6 +70,35 @@ bool validBytes(List<int> bytes, String digest) =>
     sha256.convert(bytes).toString() == digest;
 
 bool canRead(Map p) => p['state'] == 'active' && p['available'] != false;
+
+/// A sleeping test server answers late, drops the connection or sends a web
+/// page or gateway error while it wakes. No internet is a SocketException.
+bool waking(Object error) =>
+    error is TimeoutException ||
+    error is FormatException ||
+    (error is http.ClientException && error is! SocketException) ||
+    (error is Failure && const [502, 503, 504].contains(error.code));
+
+/// Repeats [action] while the server wakes up. Other errors, such as no
+/// internet connection, are reported at once.
+Future<T> untilAwake<T>(
+  Future<T> Function() action, {
+  required bool Function() wanted,
+  required void Function() onWait,
+  Duration limit = const Duration(seconds: 120),
+  Duration pause = const Duration(seconds: 3),
+}) async {
+  final clock = Stopwatch()..start();
+  while (true) {
+    try {
+      return await action();
+    } catch (error) {
+      if (!waking(error) || !wanted() || clock.elapsed >= limit) rethrow;
+      onWait();
+      await Future<void>.delayed(pause);
+    }
+  }
+}
 
 class Store {
   static const vault = FlutterSecureStorage();
@@ -185,6 +215,8 @@ class Store {
         409 => 'Progress changed on another device. Review the conflict in My projects.',
         422 => 'Check the fields and try again.',
         429 => 'Too many requests. Please wait a minute.',
+        503 when route.startsWith('auth/') =>
+          'Email accounts are not available on this server yet. You can browse as a guest.',
         _ => 'Service unavailable. Try again later.',
       });
     }

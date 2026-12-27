@@ -21,6 +21,7 @@ class Photos
     {
         Studio::allow('media');
         abort_unless(self::enabled(), 503);
+        Studio::durable();
         abort_if($r->session()->has('picker'), 409, 'Disconnect the previous selection first.');
         $state = Str::random(48);
         $r->session()->put('oauth_state', [$state, time() + 600]);

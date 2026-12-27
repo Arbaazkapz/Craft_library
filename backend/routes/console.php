@@ -1,5 +1,6 @@
 <?php
 
+use App\LearnerLinks;
 use App\Models\User;
 use App\Play;
 use App\Studio;
@@ -19,6 +20,38 @@ Artisan::command('studio:user {email} {role}', function () {
         $u->save();
         DB::table('audit')->insert(['actor' => $u->id, 'action' => 'cli-create', 'subject' => $role, 'created_at' => now()]);
     });
+});
+// Prepares a hosted test server at every start. Safe to repeat. Existing accounts are never changed.
+Artisan::command('studio:prepare', function () {
+    if ($this->call('migrate', ['--force' => true]) !== 0) {
+        return 1;
+    }
+    if (config('iteration.seed')) {
+        $this->call('db:seed', ['--force' => true]);
+    }
+    foreach (['OWNER' => ['owner', 16], 'TESTER' => ['learner', 12]] as $name => [$role, $length]) {
+        $email = strtolower(trim((string) getenv($name.'_EMAIL')));
+        $password = (string) getenv($name.'_PASSWORD');
+        if ($email === '' || User::whereEmail($email)->exists() || ($role === 'owner' && User::whereRole('owner')->exists())) {
+            continue;
+        }
+        $check = validator(compact('email', 'password'), ['email' => 'email|max:190', 'password' => ['required', 'string', 'min:'.$length, LearnerLinks::byteLimit()]]);
+        if ($check->fails()) {
+            $this->warn("$name account not created. ".implode(' ', $check->errors()->all()));
+
+            continue;
+        }
+        DB::transaction(function () use ($email, $password, $role) {
+            $u = new User(['name' => $role === 'owner' ? 'Owner' : 'Tester', 'email' => $email, 'password' => $password]);
+            $u->role = $role;
+            $u->email_verified_at = now();
+            $u->save();
+            DB::table('audit')->insert(['actor' => $u->id, 'action' => 'server-create', 'subject' => $role, 'created_at' => now()]);
+        });
+        $this->info("$name account created.");
+    }
+
+    return 0;
 });
 Schedule::command('sanctum:prune-expired')->daily();
 Artisan::command('play:reconcile', function () {

@@ -217,6 +217,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool loading = false,
       error = false,
       more = false,
+      waiting = false,
       register = false,
       busy = false;
   late final Payments pay;
@@ -266,6 +267,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final key = ++requestId;
     loading = true;
     error = false;
+    waiting = false;
     if (!append) {
       items = [];
       page = 1;
@@ -273,7 +275,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     refresh();
     try {
       if (categories.isEmpty) {
-        final c = await store.request('categories');
+        final c = await untilAwake(
+          () => store.request('categories'),
+          wanted: () => mounted && key == requestId,
+          onWait: () {
+            waiting = true;
+            refresh();
+          },
+        );
+        if (key != requestId) return;
         categories = c['data'];
         sections = c['sections'];
       }
@@ -297,6 +307,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     } finally {
       if (key == requestId) {
         loading = false;
+        waiting = false;
         refresh();
       }
     }
@@ -523,9 +534,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ),
           builder: (_, s) => s.data ?? const SizedBox.shrink(),
         ),
-      if (loading)
-        const LinearProgressIndicator()
-      else if (error) ...[
+      if (loading) ...[
+        const LinearProgressIndicator(),
+        if (waiting) hint('Waking up the library. This can take a minute.'),
+      ] else if (error) ...[
         hint('Cannot reach the library. Your downloads are under My projects.'),
         if (testServer.isNotEmpty) hint('Test build · Server: $testServer'),
         OutlinedButton(onPressed: fetch, child: const Text('Retry')),
@@ -673,6 +685,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           helperText: 'At least 12 characters for a new account',
         ),
       ),
+      const SizedBox(height: 12),
       FilledButton(
         onPressed: busy
             ? null

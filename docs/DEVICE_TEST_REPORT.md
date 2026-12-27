@@ -1,3 +1,18 @@
+# Physical phone · 0.3.1+4 · 27 December 2026
+
+Reported by the owner with four screenshots taken at 12:33 and 12:34. Phone model, Android version and APK checksum were not recorded.
+
+| Flow | Expected | Actual | Result |
+|---|---|---|---|
+| Install and launch | Home opens | Home opened | Pass |
+| Tabs | Home, Explore and Profile open | All three opened | Pass |
+| Pull to refresh | Loading indicator | Shown | Pass |
+| Library without a server | Offline message, server address, Retry | Shown as designed | Pass |
+| Library with a server | Crafts listed | No server existed | Not tested, see 0.3.2 |
+| Accounts, tutorials, downloads, PDF, video | | | Not tested |
+
+---
+
 # Android runtime report · 0.3.1+4 · 27 December 2026
 
 **Blocked.** No APK, emulator run or phone test exists for 0.3.1. The Android and Flutter download hosts are not reachable from this environment and it has no hardware virtualisation.

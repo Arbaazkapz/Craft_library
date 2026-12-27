@@ -1,10 +1,10 @@
-# Owner actions · 0.3.1
+# Owner actions · 0.3.2
 
 ## 0. This week, in this order
 
-- [ ] Follow BUILD_APK.md and send back the result of the first GitHub build, including the log if it fails.
-- [ ] Install the APK on one phone and confirm that it opens.
-- [ ] Choose hosting, a domain and a mail service for a private test server.
+- [x] Build the first APK on GitHub and open it on a phone.
+- [ ] Follow BUILD_APK.md to create the test server, then build 0.3.2.
+- [ ] Upgrade or export the test database within 30 days if it holds anything you need.
 - [ ] Decide the permanent app name and package name. The package name cannot change after the first Play upload.
 - [ ] Decide whether technical review and physical test must be done by two different people (PCL-108), and which crafts launch first (PCL-109).
 

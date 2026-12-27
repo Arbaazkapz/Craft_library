@@ -26,6 +26,12 @@ class Studio
         }
     }
 
+    /** A test server without permanent storage loses files when it sleeps. Refuse them rather than lose them. */
+    public static function durable(): void
+    {
+        self::check(! config('iteration.ephemeral') || config('filesystems.default') !== 'local', 'This test server has no permanent file storage. Connect storage before adding files.');
+    }
+
     public static function audit($action, $subject): void
     {
         DB::table('audit')->insert(['actor' => auth()->id(), 'action' => $action, 'subject' => $subject, 'created_at' => now()]);
@@ -203,6 +209,7 @@ class Studio
         self::allow('editor');
         $v = DB::table('versions')->lockForUpdate()->find($id);
         abort_unless($v && $v->paid && $v->state === 'approved', 409);
+        self::durable();
         self::complete($v);
         $r->validate(['sku' => ['required', 'regex:/^[a-z0-9][a-z0-9_.]{1,119}$/', 'unique:guides']]);
         self::check(! DB::table('guides')->whereVersionId($id)->exists(), 'Already generated.');

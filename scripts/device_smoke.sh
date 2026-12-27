@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: device_smoke.sh folder-with-one-apk. Needs one running emulator or connected device.
 # Installs the app, opens it twice and checks that the home screen is drawn without a crash.
-# The backend is not running here, so the expected result is the offline message.
+# Passes when the library answered or when the offline message is shown. The result says which.
 set -euo pipefail
 apk="$(find "${1:?Folder}" -name '*.apk' | head -n 1)"
 package=internal.studio.craft_library
@@ -12,9 +12,12 @@ adb logcat -c || true
 adb install -r "$apk"
 open_and_check() {
   adb shell am start -W -n "$package/.MainActivity"
-  for _ in $(seq 1 30); do
+  for _ in $(seq 1 50); do
     screen="$(adb exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
-    if grep -q 'Explore a craft' <<<"$screen" && grep -q 'Cannot reach the library' <<<"$screen"; then
+    state=
+    if grep -q 'Reviewed projects will appear here\|Crochet' <<<"$screen"; then state="connected to the server"; fi
+    if grep -q 'Cannot reach the library' <<<"$screen"; then state="offline message shown, server not reached"; fi
+    if grep -q 'Explore a craft' <<<"$screen" && [[ -n "$state" ]]; then
       adb exec-out screencap -p > "evidence/$1.png"
       return
     fi
@@ -37,5 +40,6 @@ fi
   echo "App: $(basename "$apk")"
   echo "SHA-256: $(sha256sum "$apk" | cut -d' ' -f1)"
   echo "Date: $(date -u +%FT%TZ)"
+  echo "Library: $state"
   echo "Result: installed, first launch and relaunch reached the home screen, no fatal exception"
 } | tee evidence/result.txt

@@ -1,3 +1,21 @@
+# 0.3.2 · 27 December 2026
+
+| Check | Result |
+|---|---|
+| Backend, SQLite and PostgreSQL 16 | 39 tests, 851 assertions, passed on each |
+| Server rehearsal | Passed. The upload without hidden files was started by `docker/start.sh` on Apache with PHP 8.4 and PostgreSQL, with a simulated HTTPS proxy |
+| Rehearsal, as the phone | Three crafts returned, 0 published projects, tester sign-in, account data and progress list, all correct |
+| Rehearsal, as staff | Sign-in, studio with 39 drafts, saving a creator. A request without its security token was refused |
+| Restart | Accounts and data kept, no duplicates |
+| Database offline at start | Retried without crashing |
+| Memory | About 223 MB in total, of 512 MB available |
+| Hosting on Render, Docker image build | **Not run.** Neither is reachable here. GitHub's Checks now builds the image |
+| New app code | **Not compiled here.** Syntax checked. Tests added, not run |
+
+The 0.3.1 app code compiled on GitHub, which is proven by the owner's phone screenshots.
+
+---
+
 # Iteration 04 · 0.3.1 · local evidence
 
 Run on 27 December 2026 on Ubuntu 24.04 x86-64. PHP 8.4.29 built from the official source tag, Composer 2.8.12, PostgreSQL 16.16, FFmpeg installed. All 134 locked packages were installed at their locked commits from GitHub because Packagist is not reachable here.

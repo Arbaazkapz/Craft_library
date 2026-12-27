@@ -247,9 +247,58 @@ class HardeningTest extends TestCase
 
     public function test_launch_switches_are_off_in_the_example_configuration(): void
     {
+        if (! is_file(base_path('.env.example'))) {
+            $this->markTestSkipped('.env.example is missing. Browser uploads to GitHub leave it out.');
+        }
         $example = file_get_contents(base_path('.env.example'));
         foreach (['PLAY_ENABLED', 'PUBLIC_PUBLISHING', 'ADS_ENABLED', 'META_EMBEDS'] as $switch) {
             $this->assertMatchesRegularExpression("/^$switch=false$/m", $example);
         }
+    }
+
+    public function test_hosted_configuration_keeps_launch_switches_off(): void
+    {
+        $file = file_get_contents(base_path('../render.yaml'));
+        foreach (['PLAY_ENABLED', 'PUBLIC_PUBLISHING', 'ADS_ENABLED', 'META_EMBEDS', 'APP_DEBUG'] as $switch) {
+            $this->assertMatchesRegularExpression("/- key: $switch\n\s+value: \"false\"/", $file);
+        }
+    }
+
+    public function test_server_preparation_creates_accounts_once(): void
+    {
+        config(['iteration.seed' => true]);
+        $set = function (array $values) {
+            foreach ($values as $name => $value) {
+                putenv("$name=$value");
+            }
+        };
+        $this->beforeApplicationDestroyed(fn () => array_map(putenv(...), ['OWNER_EMAIL', 'OWNER_PASSWORD', 'TESTER_EMAIL', 'TESTER_PASSWORD']));
+        $set(['OWNER_EMAIL' => 'Owner@example.test', 'OWNER_PASSWORD' => 'too short', 'TESTER_EMAIL' => 'maker@example.test', 'TESTER_PASSWORD' => 'a fixture phrase']);
+        $this->artisan('studio:prepare')->expectsOutputToContain('OWNER account not created')->assertSuccessful();
+        $this->assertDatabaseCount('users', 1);
+        $set(['OWNER_PASSWORD' => 'a longer fixture phrase']);
+        $this->artisan('studio:prepare')->assertSuccessful();
+        $set(['OWNER_PASSWORD' => 'a different fixture phrase', 'TESTER_PASSWORD' => 'another fixture phrase', 'OWNER_EMAIL' => 'intruder@example.test']);
+        $this->artisan('studio:prepare')->assertSuccessful();
+        $this->assertDatabaseCount('users', 2);
+        $this->assertDatabaseCount('versions', 39);
+        $this->assertDatabaseMissing('versions', ['state' => 'published']);
+        $this->postJson('/api/v1/auth/login', ['email' => 'maker@example.test', 'password' => 'a fixture phrase'])->assertOk()->assertJsonStructure(['token']);
+        $this->post('/login', ['email' => 'maker@example.test', 'password' => 'a fixture phrase'])->assertSessionHasErrors();
+        $this->post('/login', ['email' => 'owner@example.test', 'password' => 'a longer fixture phrase'])->assertRedirect('/studio');
+    }
+
+    public function test_uploads_are_refused_without_permanent_storage(): void
+    {
+        $this->mediaDesk();
+        config(['iteration.ephemeral' => true]);
+        $im = imagecreatetruecolor(10, 10);
+        ob_start();
+        imagepng($im);
+        $bytes = ob_get_clean();
+        $this->upload($bytes, 'a.png')->assertSessionHasErrors('studio');
+        $this->assertDatabaseCount('media', 0);
+        config(['iteration.ephemeral' => false]);
+        $this->upload($bytes, 'a.png')->assertSessionHasNoErrors();
     }
 }

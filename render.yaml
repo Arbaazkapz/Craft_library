@@ -1,0 +1,80 @@
+# Free test server on render.com. Read BUILD_APK.md before using it.
+# This is for testing. The free database is deleted after 30 days and has no backups.
+services:
+  - type: web
+    runtime: docker
+    # The address becomes https://NAME.onrender.com. If you change it, change mobile/server.txt too.
+    name: craft-library-arbaazkapz
+    plan: free
+    region: singapore
+    healthCheckPath: /up
+    buildFilter:
+      paths:
+        - backend/**
+        - docker/**
+        - Dockerfile
+        - render.yaml
+    envVars:
+      - key: APP_NAME
+        value: Project Craft Library
+      - key: APP_ENV
+        value: staging
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_SECRET
+        generateValue: true
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: craft-library-db
+          property: connectionString
+      - key: SESSION_DRIVER
+        value: database
+      - key: SESSION_ENCRYPT
+        value: "true"
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: DB_QUEUE_RETRY_AFTER
+        value: "960"
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: info
+      # Only Render's own proxy can reach this container.
+      - key: TRUSTED_PROXY_IPS
+        value: REMOTE_ADDR
+      # Files on a free server vanish when it sleeps, so uploads are refused.
+      - key: EPHEMERAL_STORAGE
+        value: "true"
+      - key: SEED_CATALOGUE
+        value: "true"
+      - key: PUBLIC_PUBLISHING
+        value: "false"
+      - key: PLAY_ENABLED
+        value: "false"
+      - key: META_EMBEDS
+        value: "false"
+      - key: ADS_ENABLED
+        value: "false"
+      # Render asks for these once, when you create the server.
+      - key: OWNER_EMAIL
+        sync: false
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: TESTER_EMAIL
+        sync: false
+      - key: TESTER_PASSWORD
+        sync: false
+databases:
+  - name: craft-library-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "17"
+    databaseName: craft
+    user: craft
+    ipAllowList: []

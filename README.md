@@ -1,6 +1,6 @@
-# Project Craft Library · engineering preview 0.3.1
+# Project Craft Library · engineering preview 0.3.2
 
-**To get an installable Android app, follow [BUILD_APK.md](BUILD_APK.md).** GitHub builds it.
+**To put a test server online and get the Android app, follow [BUILD_APK.md](BUILD_APK.md).**
 
 Read IMPLEMENTATION_STATUS.md first. For this iteration see docs/CHANGES.md and docs/TESTS.md. The owner must approve any change to the disabled publishing, payments, embed and advertising switches. This is an internal development build. The public catalogue starts empty by design. Never copy database test fixtures into it.
 

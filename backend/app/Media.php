@@ -65,6 +65,7 @@ class Media
             $d['source_id'] = $kind === 'youtube' ? Str::after($path, '?v=') : basename($path);
             $d['embed_status'] = $r->boolean('embed') ? 'allowed' : 'link';
         } else {
+            Studio::durable();
             $file = $r->file('file');
             if (str_starts_with($file->getMimeType(), 'image/')) {
                 $kind = 'image';
