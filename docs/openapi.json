@@ -1,0 +1,945 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Project Craft Library",
+    "version": "0.3.1"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "learner": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "pubsub": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Google OIDC JWT"
+      }
+    }
+  },
+  "paths": {
+    "/categories": {
+      "get": {
+        "summary": "List categories and sections",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List categories and sections",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        }
+      }
+    },
+    "/projects": {
+      "get": {
+        "summary": "Paginate published versions with unexpired rights",
+        "parameters": [
+          {
+            "name": "q",
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "category",
+            "schema": {
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "section",
+            "schema": {
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "minutes",
+            "schema": {
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "page",
+            "schema": {
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "level",
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginate published versions with unexpired rights",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        }
+      }
+    },
+    "/projects/{id}": {
+      "get": {
+        "summary": "Read version, ordered steps, materials, attribution, assets and optional guide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read version, ordered steps, materials, attribution, assets and optional guide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        }
+      }
+    },
+    "/assets/{id}/{asset}": {
+      "get": {
+        "summary": "Signed project asset. Use the exact URL supplied in the catalogue. Valid for 60 to 75 minutes",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "in": "path"
+          },
+          {
+            "name": "asset",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "in": "path"
+          },
+          {
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed project asset. Use the exact URL supplied in the catalogue",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        }
+      }
+    },
+    "/auth/{mode}": {
+      "post": {
+        "summary": "Register, request a verification or recovery email, or log in",
+        "parameters": [
+          {
+            "name": "mode",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "register",
+                "verify",
+                "reset",
+                "login"
+              ]
+            },
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified login, bearer expires after 30 days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "account": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "token",
+                    "id",
+                    "account"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          },
+          "202": {
+            "description": "Generic response for register, verify or reset. No token or delivery guarantee.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "const": "check_email"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Unverified login"
+          },
+          "503": {
+            "description": "HTTPS origin or SMTP not configured"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "email"
+                    ],
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "format": "email"
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "verify or reset"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "email",
+                      "password"
+                    ],
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 190
+                      },
+                      "password": {
+                        "type": "string",
+                        "format": "password",
+                        "writeOnly": true,
+                        "maxLength": 72
+                      }
+                    },
+                    "description": "login or register"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "description": "register needs a password of at least 12 characters. login requires a password and verified learner. Maximum 72 bytes. verify resends a verification link. reset requests recovery for verified learners. Email links expire in 30 minutes. Open the browser form and submit a matching new password and confirmation. Only login issues a token. Six auth calls per minute."
+      }
+    },
+    "/events": {
+      "post": {
+        "summary": "Record one consented aggregate event",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Record one consented aggregate event"
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "start",
+                      "finish",
+                      "save",
+                      "download"
+                    ]
+                  },
+                  "consent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "event",
+                  "consent"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/logout": {
+      "post": {
+        "summary": "Revoke this bearer token",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Revoke this bearer token"
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        },
+        "security": [
+          {
+            "learner": []
+          }
+        ]
+      }
+    },
+    "/library": {
+      "get": {
+        "summary": "Read saved flags and progress by version",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read saved flags and progress by version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "version_id": {
+                            "type": "integer"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "Added in 0.3.1. Present even when the version has left the catalogue."
+                          },
+                          "serial": {
+                            "type": "integer"
+                          },
+                          "cursor": {
+                            "type": "integer"
+                          },
+                          "done": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer"
+                            }
+                          },
+                          "counters": {
+                            "type": [
+                              "object",
+                              "array"
+                            ]
+                          },
+                          "total": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        },
+        "security": [
+          {
+            "learner": []
+          }
+        ]
+      }
+    },
+    "/library/{id}": {
+      "put": {
+        "summary": "Replace saved state and step progress using last serial. Use zero initially. Indices start at zero",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Replace saved state and step progress using last serial. Use zero initially. Indices start at zero",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        },
+        "security": [
+          {
+            "learner": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "serial": {
+                    "type": "integer"
+                  },
+                  "saved": {
+                    "type": "boolean"
+                  },
+                  "downloaded": {
+                    "type": "boolean"
+                  },
+                  "cursor": {
+                    "type": "integer"
+                  },
+                  "done": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "counters": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "serial",
+                  "saved",
+                  "downloaded",
+                  "cursor",
+                  "done",
+                  "counters"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/purchases": {
+      "get": {
+        "summary": "Return account history and entitlement states",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Purchase history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "available": {
+                            "type": "boolean"
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "digest": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "guide_id": {
+                            "type": "integer"
+                          },
+                          "version_id": {
+                            "type": "integer"
+                          },
+                          "revision": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        },
+        "security": [
+          {
+            "learner": []
+          }
+        ],
+        "description": "Per receipt. Match guide_id and digest. Use only active rows with available=true. A withdrawn or expired licence sets available=false without changing payment state."
+      }
+    },
+    "/verify": {
+      "post": {
+        "summary": "Verify token against Google Play and acknowledge purchased items",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Verify token against Google Play and acknowledge purchased items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        },
+        "security": [
+          {
+            "learner": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sku": {
+                    "type": "string"
+                  },
+                  "token": {
+                    "type": "string"
+                  },
+                  "client_completion": {
+                    "type": "boolean",
+                    "description": "Android callback reports pending completion"
+                  },
+                  "client_completed": {
+                    "type": "boolean",
+                    "description": "Client already called completePurchase"
+                  }
+                },
+                "required": [
+                  "sku",
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "description": "Only active permits access. On requires_completion call the plugin once then reverify with client_completed=true. On 503 back off, restore and recheck. A completing row is a temporary reservation without access. Duplicate or ambiguous responses never authorize local access."
+      }
+    },
+    "/guides/{id}": {
+      "post": {
+        "summary": "Reverify guide purchase and return short-lived URL with digest",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Same origin URL, valid for three minutes. GET requires bearer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "digest": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "digest"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        },
+        "security": [
+          {
+            "learner": []
+          }
+        ]
+      }
+    },
+    "/pdf/{purchase}": {
+      "get": {
+        "summary": "Read signed PDF with matching account token",
+        "parameters": [
+          {
+            "name": "purchase",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "in": "path"
+          },
+          {
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read signed PDF with matching account token",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        },
+        "security": [
+          {
+            "learner": []
+          }
+        ]
+      }
+    },
+    "/me": {
+      "get": {
+        "summary": "Export profile, preferences, history and library",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Export profile, preferences, history and library",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        },
+        "security": [
+          {
+            "learner": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "Update preferences",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Update preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        },
+        "security": [
+          {
+            "learner": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "analytics": {
+                    "type": "boolean"
+                  },
+                  "awake": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "analytics",
+                  "awake"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Disable account and request erasure",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Disable account and request erasure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        },
+        "security": [
+          {
+            "learner": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/play/notifications": {
+      "post": {
+        "summary": "Authenticated Google Pub/Sub push. Reverify known receipts",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Authenticated Google Pub/Sub push. Reverify known receipts"
+          },
+          "default": {
+            "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          }
+        },
+        "security": [
+          {
+            "pubsub": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "object",
+                    "required": [
+                      "messageId",
+                      "data"
+                    ],
+                    "properties": {
+                      "messageId": {
+                        "type": "string"
+                      },
+                      "data": {
+                        "type": "string",
+                        "format": "byte"
+                      }
+                    }
+                  },
+                  "subscription": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "message",
+                  "subscription"
+                ]
+              }
+            }
+          }
+        },
+        "description": "Authenticated Pub/Sub push. Validate audience, issuer, verified email, subscription, package and message ID. Signed void events permanently block the token digest even before first verification. Known one-time tokens require matching SKU and store reconciliation."
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Check database and storage reachability",
+        "responses": {
+          "200": {
+            "description": "Check database and storage reachability"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/placements": {
+      "get": {
+        "summary": "Get disabled-by-default placement flags",
+        "responses": {
+          "200": {
+            "description": "Get disabled-by-default placement flags"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    }
+  }
+}
