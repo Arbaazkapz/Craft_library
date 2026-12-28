@@ -43,11 +43,12 @@ jobs:
           tools: composer:v2
       - name: Install FFmpeg
         run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: Recreate folders that browser uploads leave out
+        run: bash ../scripts/prepare_backend.sh
       - name: Install the locked packages
         run: composer install --prefer-dist --no-interaction --no-progress
       - name: Prepare a test key
         run: |
-          cp .env.example .env
           php artisan key:generate --quiet
       - run: composer validate --no-check-publish
       - run: vendor/bin/pint --test app bootstrap/app.php tests config routes database
@@ -91,3 +92,37 @@ jobs:
       - run: flutter test
       - name: Formatting
         run: dart format --output=none --set-exit-if-changed lib test || echo "::warning::Run dart format lib test in the mobile folder and commit the result."
+
+  server:
+    name: Test server image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: craft
+          POSTGRES_USER: craft
+          POSTGRES_PASSWORD: disposable
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U craft" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag craft-server .
+      - name: Start it and ask for the library
+        run: |
+          docker run --detach --name craft --network host --memory 512m \
+            --env APP_ENV=staging --env APP_DEBUG=false --env APP_SECRET=disposable --env APP_URL=https://example.test \
+            --env DB_CONNECTION=pgsql --env DB_URL=postgresql://craft:disposable@127.0.0.1:5432/craft \
+            --env SESSION_DRIVER=database --env CACHE_STORE=database --env QUEUE_CONNECTION=database \
+            --env LOG_CHANNEL=stderr --env TRUSTED_PROXY_IPS=REMOTE_ADDR --env SEED_CATALOGUE=true --env SAMPLE_PROJECTS=true craft-server
+          curl --fail --silent --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:10000/api/v1/categories | grep Crochet
+          curl --fail --silent http://127.0.0.1:10000/api/v1/projects | grep '"total":3'
+          curl --fail --silent http://127.0.0.1:10000/api/v1/health/ready
+          docker exec craft php artisan schedule:list
+      - name: Server log
+        if: always()
+        run: docker logs craft

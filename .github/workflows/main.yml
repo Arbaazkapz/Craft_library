@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       api_url:
-        description: "Backend address ending in /api/v1. Leave empty for the emulator default."
+        description: "Backend address ending in /api/v1. Leave empty to use mobile/config/staging.json."
         required: false
         type: string
 
@@ -92,7 +92,7 @@ jobs:
 
       - name: Build
         working-directory: mobile
-        run: flutter build apk --debug --dart-define=API="$API_URL"
+        run: flutter build apk --debug --dart-define=API="$API_URL" --dart-define=ENVIRONMENT=staging
 
       - name: Inspect
         id: inspect
@@ -101,7 +101,7 @@ jobs:
           apk="$RUNNER_TEMP/Project-Craft-Library-$version-debug.apk"
           cp mobile/build/app/outputs/flutter-apk/app-debug.apk "$apk"
           bash scripts/inspect_apk.sh "$apk" | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "Backend address: \`$API_URL\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Server address: \`$API_URL\`" >> "$GITHUB_STEP_SUMMARY"
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
           echo "file=$(basename "$apk")" >> "$GITHUB_OUTPUT"
 
