@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,22 +8,20 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
-typedef J = Map<String, dynamic>;
+import 'connection.dart';
+
+export 'connection.dart';
+
 const endpoint = String.fromEnvironment(
   'API',
   defaultValue: kReleaseMode ? '' : 'http://10.0.2.2:8000/api/v1',
 );
 
-/// Shown on connection errors in test builds only. Empty in a release build.
-const testServer = kReleaseMode ? '' : endpoint;
-
-class Failure implements Exception {
-  final int code;
-  final String message;
-  Failure(this.code, this.message);
-  @override
-  String toString() => message;
-}
+/// development, staging or production. Comes from mobile/config.
+const environment = String.fromEnvironment(
+  'ENVIRONMENT',
+  defaultValue: kReleaseMode ? 'production' : 'staging',
+);
 
 J blank(int id, String title) => {
   'version_id': id,
@@ -71,37 +68,21 @@ bool validBytes(List<int> bytes, String digest) =>
 
 bool canRead(Map p) => p['state'] == 'active' && p['available'] != false;
 
-/// A sleeping test server answers late, drops the connection or sends a web
-/// page or gateway error while it wakes. No internet is a SocketException.
-bool waking(Object error) =>
-    error is TimeoutException ||
-    error is FormatException ||
-    (error is http.ClientException && error is! SocketException) ||
-    (error is Failure && const [502, 503, 504].contains(error.code));
-
-/// Repeats [action] while the server wakes up. Other errors, such as no
-/// internet connection, are reported at once.
-Future<T> untilAwake<T>(
-  Future<T> Function() action, {
-  required bool Function() wanted,
-  required void Function() onWait,
-  Duration limit = const Duration(seconds: 120),
-  Duration pause = const Duration(seconds: 3),
-}) async {
-  final clock = Stopwatch()..start();
-  while (true) {
-    try {
-      return await action();
-    } catch (error) {
-      if (!waking(error) || !wanted() || clock.elapsed >= limit) rethrow;
-      onWait();
-      await Future<void>.delayed(pause);
-    }
-  }
-}
-
 class Store {
+  Store({this.base = endpoint});
+
   static const vault = FlutterSecureStorage();
+
+  /// Public catalogue copies share the entries table under their own owner, so
+  /// no database upgrade is needed and signing out does not touch them.
+  static const shelf = 'catalogue';
+  static const crafts = 0, newest = -1;
+  static const freshFor = Duration(days: 7);
+  static const keepRecent = 20;
+
+  final String base;
+  Duration patience = const Duration(seconds: 120);
+  Duration pause = const Duration(seconds: 1);
   late Database db;
   late Directory root;
   J? session;
@@ -185,7 +166,7 @@ class Store {
 
   Future<J> request(String route, [String method = 'GET', J? body]) async {
     final current = session;
-    final req = http.Request(method, Uri.parse('$endpoint/$route'))
+    final req = http.Request(method, Uri.parse('$base/$route'))
       ..followRedirects = false;
     req.headers.addAll({
       'Accept': 'application/json',
@@ -218,9 +199,77 @@ class Store {
         503 when route.startsWith('auth/') =>
           'Email accounts are not available on this server yet. You can browse as a guest.',
         _ => 'Service unavailable. Try again later.',
-      });
+      }, refusal(res.statusCode, res.bodyBytes));
     }
-    return res.bodyBytes.isEmpty ? {} : jsonDecode(utf8.decode(res.bodyBytes));
+    if (res.bodyBytes.isEmpty) return {};
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    if (data is! J) throw const FormatException('Unexpected answer');
+    return data;
+  }
+
+  /// Reads from the library and waits while the server wakes up.
+  Future<J> read(
+    String route, {
+    bool Function()? wanted,
+    void Function()? onWait,
+    Duration? limit,
+  }) => untilAwake(
+    () => request(route),
+    wanted: wanted ?? () => true,
+    onWait: onWait ?? () {},
+    limit: limit ?? patience,
+    pause: pause,
+  );
+
+  /// Keeps a copy for offline use. A full phone must not stop browsing, so
+  /// errors are ignored here and in [shelved].
+  Future<void> shelve(int id, J data, {DateTime? at}) async {
+    try {
+      await db.insert('entries', {
+        'owner': shelf,
+        'id': id,
+        'body': jsonEncode({
+          'at': (at ?? DateTime.now()).millisecondsSinceEpoch,
+          'data': data,
+        }),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      // Replacing a row gives it a new rowid, so the highest are the latest.
+      await db.delete(
+        'entries',
+        where:
+            'owner=? AND id>0 AND id NOT IN (SELECT id FROM entries WHERE owner=? AND id>0 ORDER BY rowid DESC LIMIT $keepRecent)',
+        whereArgs: [shelf, shelf],
+      );
+    } catch (_) {}
+  }
+
+  Future<Saved?> shelved(int id) async {
+    try {
+      final found = await db.query(
+        'entries',
+        where: 'owner=? AND id=?',
+        whereArgs: [shelf, id],
+      );
+      if (found.isEmpty) return null;
+      final body = jsonDecode(found.first['body'] as String);
+      final at = DateTime.fromMillisecondsSinceEpoch(body['at']);
+      final age = DateTime.now().difference(at);
+      if (age <= freshFor && age >= const Duration(days: -1)) {
+        return Saved(body['data'], at);
+      }
+      await unshelve(id);
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> unshelve(int id) async {
+    try {
+      await db.delete(
+        'entries',
+        where: 'owner=? AND id=?',
+        whereArgs: [shelf, id],
+      );
+    } catch (_) {}
   }
 
   Future<void> authenticate(String mode, String email, String password) async {
@@ -343,7 +392,10 @@ class Store {
   }
 
   File pdf(int guide) => File('${root.path}/${uid}_$guide.pdf');
-  Future<J> detail(int id) async {
+
+  /// A downloaded project opens from the phone. Otherwise the library is asked
+  /// first, and a recently viewed copy is used only when it cannot answer.
+  Future<J> detail(int id, {void Function()? onWait}) async {
     final cached = rows[id]?['package'];
     if (cached != null) {
       final owner = uid;
@@ -365,7 +417,32 @@ class Store {
       checkOwner(owner);
       return copy;
     }
-    return request('projects/$id');
+    final old = await shelved(id);
+    try {
+      final v = await read(
+        'projects/$id',
+        onWait: onWait,
+        limit: old == null ? null : const Duration(seconds: 20),
+      );
+      await shelve(id, v);
+      return v;
+    } on Exception catch (error) {
+      if (error is Failure &&
+          error.reason == null &&
+          const [403, 404, 410].contains(error.code)) {
+        // Withdrawn by the library, so the copy must go too.
+        await unshelve(id);
+        rethrow;
+      }
+      if (old == null) rethrow;
+      // Picture links in the copy have expired and prices may have changed.
+      return {
+        ...old.data,
+        'saved_at': old.at.millisecondsSinceEpoch,
+        'offline': false,
+        'billing': false,
+      };
+    }
   }
 
   void checkOwner(String owner) {
@@ -483,7 +560,7 @@ class Store {
     }
     final info = await request('guides/$id', 'POST');
     if (owner != uid) throw Failure(403, 'Session changed.');
-    if (Uri.parse(info['url']).origin != Uri.parse(endpoint).origin) {
+    if (Uri.parse(info['url']).origin != Uri.parse(base).origin) {
       throw Failure(0, 'Unexpected download host');
     }
     final req = http.Request('GET', Uri.parse(info['url']))

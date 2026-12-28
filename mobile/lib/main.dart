@@ -94,7 +94,9 @@ void notify(Object e) {
       ? e.message
       : e is String
       ? e
-      : 'Unable to connect or save. Check your connection and try again.';
+      : fromConnection(e)
+      ? libraryMessage(e)
+      : 'Unable to complete or save this. Please try again.';
   alerts.currentState
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
@@ -214,8 +216,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   final search = TextEditingController(),
       email = TextEditingController(),
       password = TextEditingController();
-  bool loading = false,
-      error = false,
+  Object? problem;
+  DateTime? savedAt;
+  Timer? again;
+  int delay = 15;
+  bool craftsFresh = false,
+      loading = false,
+      appending = false,
       more = false,
       waiting = false,
       register = false,
@@ -233,12 +240,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) background();
+    if (state == AppLifecycleState.resumed) {
+      background();
+      if (problem != null) fetch(quiet: true);
+    } else if (state == AppLifecycleState.paused) {
+      again?.cancel();
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    again?.cancel();
     pay.dispose();
     for (final c in [search, email, password]) {
       c.dispose();
@@ -263,29 +276,37 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     refresh();
   }
 
-  Future<void> fetch({bool append = false}) async {
+  bool get filtered =>
+      category != null ||
+      section != null ||
+      level != null ||
+      minutes != null ||
+      search.text.isNotEmpty;
+
+  /// [quiet] keeps the current list on screen until the answer arrives.
+  Future<void> fetch({bool append = false, bool quiet = false}) async {
     final key = ++requestId;
+    bool current() => mounted && key == requestId;
+    again?.cancel();
     loading = true;
-    error = false;
+    appending = append;
     waiting = false;
-    if (!append) {
+    problem = null;
+    if (!append) page = 1;
+    if (!append && !quiet) {
       items = [];
-      page = 1;
+      savedAt = null;
     }
     refresh();
     try {
-      if (categories.isEmpty) {
-        final c = await untilAwake(
-          () => store.request('categories'),
-          wanted: () => mounted && key == requestId,
-          onWait: () {
-            waiting = true;
-            refresh();
-          },
-        );
-        if (key != requestId) return;
+      if (!append && !quiet) await showSaved(current);
+      if (!craftsFresh) {
+        final c = await patient('categories', current);
+        if (!current()) return;
         categories = c['data'];
         sections = c['sections'];
+        craftsFresh = true;
+        await store.shelve(Store.crafts, c);
       }
       final query = Uri(
         queryParameters: {
@@ -297,13 +318,23 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           if (search.text.isNotEmpty) 'q': search.text,
         },
       ).query;
-      final res = await store.request('projects?$query');
-      if (key != requestId) return;
-      items.addAll(res['data']);
+      final res = await patient('projects?$query', current);
+      if (!current()) return;
+      items = [if (append) ...items, ...res['data']];
+      savedAt = null;
       more = res['last_page'] > page;
       page++;
-    } catch (_) {
-      if (key == requestId) error = true;
+      delay = 15;
+      if (!append && !filtered) await store.shelve(Store.newest, res);
+    } catch (error) {
+      if (current()) {
+        problem = error;
+        if (Trouble.of(error) == Trouble.offline) {
+          // Look again by itself, less and less often, until the app is closed.
+          again = Timer(Duration(seconds: delay), () => fetch(quiet: true));
+          delay = delay < 150 ? delay * 2 : 300;
+        }
+      }
     } finally {
       if (key == requestId) {
         loading = false;
@@ -311,6 +342,41 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         refresh();
       }
     }
+  }
+
+  Future<J> patient(String route, bool Function() current) => store.read(
+    route,
+    wanted: current,
+    onWait: () {
+      waiting = true;
+      refresh();
+    },
+  );
+
+  /// Shows the last catalogue at once, marked as saved, while asking for news.
+  Future<void> showSaved(bool Function() current) async {
+    final crafts = categories.isEmpty
+        ? await store.shelved(Store.crafts)
+        : null;
+    final newest = await store.shelved(Store.newest);
+    if (!current()) return;
+    if (crafts != null) {
+      categories = crafts.data['data'];
+      sections = crafts.data['sections'];
+    }
+    if (newest != null) {
+      items = matching(
+        newest.data['data'],
+        category: category,
+        section: section,
+        level: level,
+        minutes: minutes,
+        text: search.text,
+      );
+      savedAt = newest.at;
+      more = false;
+    }
+    refresh();
   }
 
   void reset() {
@@ -404,7 +470,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               fetch();
             },
           ),
-        heading('New in the library'),
+        heading(
+          savedAt == null ? 'New in the library' : 'Saved from your last visit',
+        ),
       ] else ...[
         heading('Explore'),
         TextField(
@@ -483,6 +551,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ],
         ),
       ],
+      ...status(),
       for (final v in items)
         Card(
           clipBehavior: Clip.antiAlias,
@@ -534,26 +603,49 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ),
           builder: (_, s) => s.data ?? const SizedBox.shrink(),
         ),
-      if (loading) ...[
-        const LinearProgressIndicator(),
-        if (waiting) hint('Waking up the library. This can take a minute.'),
-      ] else if (error) ...[
-        hint('Cannot reach the library. Your downloads are under My projects.'),
-        if (testServer.isNotEmpty) hint('Test build · Server: $testServer'),
-        OutlinedButton(onPressed: fetch, child: const Text('Retry')),
-      ] else if (items.isEmpty)
+      if (loading && appending)
+        const LinearProgressIndicator()
+      else if (!loading && problem == null && items.isEmpty)
         hint(
-          tab == 0
-              ? 'Reviewed projects will appear here once published.'
+          !filtered
+              ? 'You are connected. No projects have been published yet.'
+              : category != null &&
+                    level == null &&
+                    minutes == null &&
+                    search.text.isEmpty
+              ? 'No projects have been published in this category yet.'
               : 'No published projects match this selection.',
         )
-      else if (more)
+      else if (!loading && problem == null && more)
         OutlinedButton(
           onPressed: () => fetch(append: true),
           child: const Text('Show more'),
         ),
     ];
   }
+
+  List<Widget> status() => [
+    if (loading && !appending) ...[
+      const LinearProgressIndicator(),
+      hint(
+        waiting
+            ? 'The server is starting. This can take a minute.'
+            : 'Connecting to the craft library...',
+      ),
+    ] else if (!loading && problem != null) ...[
+      hint(libraryMessage(problem!)),
+      hint(
+        savedAt == null
+            ? 'Downloaded projects are under My projects.'
+            : 'Showing a copy saved on ${dayOf(savedAt!)}. It may be out of date.',
+      ),
+      OutlinedButton(onPressed: fetch, child: const Text('Retry')),
+      Text(
+        'Support code: ${supportCode(problem!)}',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    ],
+  ];
 
   List<Widget> library() => [
     heading('My projects'),
@@ -791,6 +883,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             });
           }
         }),
+      ),
+    if (environment != 'production')
+      hint(
+        'Test version. Projects marked SAMPLE only check that the app works.',
       ),
     hint(
       'Optional counts cover opens, starts, completions, saves and downloads. No advertising is enabled.',

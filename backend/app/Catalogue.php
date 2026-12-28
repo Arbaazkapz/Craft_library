@@ -21,7 +21,12 @@ class Catalogue
 
     public static function live()
     {
-        return self::permitted(DB::table('versions as v'), 'v')->join('subcategories as s', 's.id', '=', 'v.subcategory_id')->join('categories as c', 'c.id', '=', 's.category_id')->join('creators as a', 'a.id', '=', 'v.creator_id')->where('v.state', 'published')->when(! config('iteration.publishing'), fn ($q) => $q->whereRaw('1=0'))->where(fn ($q) => $q->whereNull('expires')->orWhere('expires', '>', today()->toDateString()))->select('v.id', 'project_id', 'v.title', 'revision', 'difficulty', 'minutes', 'description', 'cover', 'outcome', 'safety', 'dimensions', 'troubleshooting', 'substitutions', 'finishing', 'notice', 'offline', 'video', 'subcategory_id', 'category_id', 's.name as section', 'c.name as category', 'craft', 'a.credit', 'a.profile');
+        return self::permitted(DB::table('versions as v'), 'v')->join('subcategories as s', 's.id', '=', 'v.subcategory_id')->join('categories as c', 'c.id', '=', 's.category_id')->join('creators as a', 'a.id', '=', 'v.creator_id')->join('projects as p', 'p.id', '=', 'v.project_id')->where('v.state', 'published')
+            // Real projects need the publishing switch. Samples need the test switch. With neither, nothing is visible.
+            ->where(fn ($q) => $q->whereRaw('1=0')
+                ->when(config('iteration.publishing'), fn ($q) => $q->orWhere('p.sample', false))
+                ->when(Samples::enabled(), fn ($q) => $q->orWhere('p.sample', true)))
+            ->where(fn ($q) => $q->whereNull('expires')->orWhere('expires', '>', today()->toDateString()))->select('v.id', 'project_id', 'v.title', 'revision', 'difficulty', 'minutes', 'description', 'cover', 'outcome', 'safety', 'dimensions', 'troubleshooting', 'substitutions', 'finishing', 'notice', 'offline', 'video', 'subcategory_id', 'category_id', 's.name as section', 'c.name as category', 'craft', 'a.credit', 'a.profile', 'p.sample');
     }
 
     public static function listing($r)

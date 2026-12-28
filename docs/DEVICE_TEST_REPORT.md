@@ -1,3 +1,25 @@
+# 0.3.2+5 on an emulator · 27 December 2026
+
+GitHub installed the APK on an Android 14 emulator, opened it, closed it and opened it again without a crash. No server existed, so only the offline state was reached. The screenshots are in the `emulator-evidence` download of run 4 and were not viewed here.
+
+## 0.3.3 on a phone · to be completed by the owner
+
+Record the phone model, Android version, date and the checksum shown on the GitHub build page.
+
+| Step | Expected | Actual |
+|---|---|---|
+| Wi-Fi, server awake | Three crafts and three SAMPLE projects | |
+| Mobile data | The same | |
+| Open a SAMPLE, complete two steps, close and reopen the app | Progress kept | |
+| Download a SAMPLE, then flight mode, then open it from My projects | Text and pictures open | |
+| Flight mode, open Home | "You're offline" with the saved catalogue and its date | |
+| Leave flight mode and wait | Home refreshes by itself | |
+| After 15 idle minutes | "The server is starting", then the library | |
+| Home, Explore, My projects, Profile | All four open | |
+| Sign in with the tester account | Email shown, Sync now works | |
+
+---
+
 # Physical phone · 0.3.1+4 · 27 December 2026
 
 Reported by the owner with four screenshots taken at 12:33 and 12:34. Phone model, Android version and APK checksum were not recorded.

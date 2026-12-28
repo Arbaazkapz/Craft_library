@@ -1,5 +1,6 @@
 <?php
 
+use App\Health;
 use App\RequestContext;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Application;
@@ -28,6 +29,10 @@ return Application::configure(basePath: dirname(__DIR__))
         });
         // Another request holds the purchase lock. The app retries on 503.
         $exceptions->render(fn (LockTimeoutException $e) => response()->json(['message' => 'Busy. Try again shortly.'], 503));
+        // Say plainly that the database is down, so the app can wait and retry. No detail of the fault is included.
+        $exceptions->render(fn (PDOException $e, Request $request) => $request->is('api/*') && Health::databaseUnreachable($e)
+            ? response()->json(['message' => 'The library is temporarily unavailable.', 'code' => 'database_unavailable'], 503)
+            : null);
         $exceptions->dontFlash(['secret', 'token', 'code', 'state', 'password', 'password_confirmation', 'current_password']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

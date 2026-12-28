@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Project Craft Library",
-    "version": "0.3.2"
+    "version": "0.3.3"
   },
   "servers": [
     {
@@ -40,6 +40,27 @@
           },
           "default": {
             "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          },
+          "503": {
+            "description": "Database unreachable. Safe to retry a read with increasing pauses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "database_unavailable"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -104,6 +125,27 @@
           },
           "default": {
             "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          },
+          "503": {
+            "description": "Database unreachable. Safe to retry a read with increasing pauses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "database_unavailable"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -135,6 +177,27 @@
           },
           "default": {
             "description": "400 invalid payload, 401 login required, 403 forbidden, 404 unavailable, 409 stale serial, 422 validation error, 429 rate limit or 503 provider unavailable"
+          },
+          "503": {
+            "description": "Database unreachable. Safe to retry a read with increasing pauses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "database_unavailable"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -937,6 +1000,117 @@
           },
           "503": {
             "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/health/live": {
+      "get": {
+        "summary": "Has the application started. Does not check the database",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "unavailable"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "summary": "Can the catalogue be served. Results may be five seconds old",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "unavailable"
+                      ]
+                    },
+                    "checks": {
+                      "type": "object",
+                      "properties": {
+                        "database": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "unavailable"
+                          ]
+                        },
+                        "storage": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "unavailable"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "An essential service is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "unavailable"
+                      ]
+                    },
+                    "checks": {
+                      "type": "object",
+                      "properties": {
+                        "database": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "unavailable"
+                          ]
+                        },
+                        "storage": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "unavailable"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

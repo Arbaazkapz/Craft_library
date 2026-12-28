@@ -2,6 +2,7 @@
 
 use App\Catalogue;
 use App\Credentials;
+use App\Health;
 use App\Jobs\EraseLearner;
 use App\Learner;
 use App\LearnerLinks;
@@ -132,6 +133,11 @@ Route::prefix('v1')->middleware('throttle:100,1,api')->group(function () {
     });
 });
 Route::post('v1/play/notifications', PlayNotification::class)->middleware('throttle:180,1,play');
+// Live: the application started. It never touches the database, so a database fault cannot make the host restart the server in a loop.
+// Ready: the catalogue can be served. Neither needs an account, and the host's frequent live checks are not rate limited.
+Route::get('v1/health/live', fn () => response()->json(['status' => 'ok'])->header('Cache-Control', 'no-store'));
+Route::get('v1/health/ready', fn () => Health::ready());
+// Kept for monitors that already use it.
 Route::get('v1/health', function () {
     try {
         DB::select('SELECT 1');

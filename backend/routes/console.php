@@ -3,6 +3,7 @@
 use App\LearnerLinks;
 use App\Models\User;
 use App\Play;
+use App\Samples;
 use App\Studio;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,9 @@ Artisan::command('studio:prepare', function () {
     }
     if (config('iteration.seed')) {
         $this->call('db:seed', ['--force' => true]);
+    }
+    if ($samples = Samples::install()) {
+        $this->info("$samples sample projects ready.");
     }
     foreach (['OWNER' => ['owner', 16], 'TESTER' => ['learner', 12]] as $name => [$role, $length]) {
         $email = strtolower(trim((string) getenv($name.'_EMAIL')));

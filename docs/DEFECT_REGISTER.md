@@ -1,4 +1,4 @@
-# Defect register · 0.3.2
+# Defect register · 0.3.3
 
 P0 blocks release for security, data loss, payment or launch reasons. P1 breaks a core journey. P2 has a workaround. P3 is polish.
 
@@ -28,12 +28,21 @@ Items marked "not run" are corrected in code but not yet proven.
 | PCL-016 | P3 | A finished tutorial could not be started again. | No control existed. | "Start over" appears after completion. | App test written, not run. |
 | PCL-017 | P3 | The phone showed Flutter's own logo as the app icon. | Template artwork. | Original placeholder icon. | Artwork viewed. Not seen on a device. |
 
+## Corrected in 0.3.3
+
+| ID | Sev | Finding | Correction | Evidence |
+|---|---|---|---|---|
+| PCL-117 | P1 | One message covered every connection problem, which hid the missing server. | Ten causes with support codes. | App tests written, not run |
+| PCL-118 | P2 | A database fault returned a general server error. | 503 with a clear code. | Tested, and rehearsed by stopping the database |
+| PCL-119 | P2 | The app was empty whenever the library could not answer. | Saved catalogue, dated and limited to seven days. | App tests written, not run |
+| PCL-120 | P2 | A connected test server looked empty, so success could not be recognised. | Labelled samples on test servers only. | Tested on both databases |
+
 ## Open
 
 | ID | Sev | Finding and impact | Needed | Owner |
 |---|---|---|---|---|
 | PCL-101 | P1 | The app has been built and opens on one phone. Only launch, tabs and the offline state were seen. | Complete the device matrix with a server. | Owner and engineering |
-| PCL-102 | P0 | No hosted server. The app's default address worked only in an emulator, so the phone showed "Cannot reach the library". | Files for a test server are included in 0.3.2. The owner must create it. Real users need a paid server, backups and a domain. | Owner |
+| PCL-102 | P0 | No server exists at the app's address. Confirmed on 28 December 2026. See CONNECTIVITY_REPORT.md. | Owner creates it on Render. Real users need a paid server, backups and a domain. | Owner |
 | PCL-116 | P2 | On the test server all visitors may be counted as one for rate limits, because the host's proxy layout is unconfirmed. | Check the address seen in staging and narrow the setting. | Engineering |
 | PCL-103 | P0 | Google Play purchases have only been tested with simulated answers. | Play Console, internal track and test accounts. | Owner |
 | PCL-104 | P1 | Staff sign in with a password alone. One stolen password could publish or withdraw content once publishing is on. | Second factor or restricted network access before launch. | Engineering, owner chooses method |

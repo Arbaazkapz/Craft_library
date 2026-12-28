@@ -1,4 +1,4 @@
-# Project Craft Library · engineering preview 0.3.2
+# Project Craft Library · engineering preview 0.3.3
 
 **To put a test server online and get the Android app, follow [BUILD_APK.md](BUILD_APK.md).**
 

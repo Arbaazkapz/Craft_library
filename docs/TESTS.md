@@ -1,3 +1,19 @@
+# 0.3.3 · 28 December 2026
+
+| Check | Result |
+|---|---|
+| Backend, SQLite and PostgreSQL 16 | 46 tests, 1056 assertions, passed on each |
+| Hosted setup rehearsed with Apache and PostgreSQL | Passed. Route results are in CONNECTIVITY_REPORT.md |
+| Upgrade of the 0.3.2 rehearsal database | Passed. 2 accounts and 39 drafts kept, 3 samples added |
+| Database stopped and restarted while serving | Passed. 503 without details, then recovered by itself |
+| 0.3.2 reading the upgraded database | Passed |
+| New app code | **Not compiled or run here.** Syntax checked. Eight tests added |
+| Render deployment, Docker image build | **Not run.** No Render account access and no image registry here |
+
+**From GitHub, for 0.3.2, commit 3be580c.** Build Android APK run 4: APK built, 166 MB, SHA-256 `9e011e579a03012d0c804fa7ca5d7d594f9a46a62b76081f40edd2bd9129d22a`, and started on an Android 14 emulator. Checks run 2: app analyzer and tests passed with one formatting warning. The backend job failed because the repository still has the older `checks.yml`, which needs hidden files that the web upload left out. The job log could not be read without signing in.
+
+---
+
 # 0.3.2 · 27 December 2026
 
 | Check | Result |

@@ -3,11 +3,12 @@
 services:
   - type: web
     runtime: docker
-    # The address becomes https://NAME.onrender.com. If you change it, change mobile/server.txt too.
+    # The address becomes https://NAME.onrender.com. If you change it, change mobile/config/staging.json too.
     name: craft-library-arbaazkapz
     plan: free
     region: singapore
-    healthCheckPath: /up
+    # Live, not ready: restarting this server cannot repair a database fault.
+    healthCheckPath: /api/v1/health/live
     buildFilter:
       paths:
         - backend/**
@@ -52,6 +53,9 @@ services:
       - key: EPHEMERAL_STORAGE
         value: "true"
       - key: SEED_CATALOGUE
+        value: "true"
+      # Three labelled SAMPLE projects for checking the app. Ignored when APP_ENV is production.
+      - key: SAMPLE_PROJECTS
         value: "true"
       - key: PUBLIC_PUBLISHING
         value: "false"

@@ -19,7 +19,7 @@ class _ProjectState extends State<Project> {
   late Future<J> future;
   late J row;
   late final String owner = store.uid;
-  bool reading = false;
+  bool reading = false, waiting = false;
   double? downloading;
   @override
   void initState() {
@@ -29,7 +29,13 @@ class _ProjectState extends State<Project> {
 
   Future<J> load() async {
     final initial = owner;
-    final v = await store.detail(widget.id);
+    final v = await store.detail(
+      widget.id,
+      onWait: () {
+        waiting = true;
+        refresh();
+      },
+    );
     store.checkOwner(initial);
     row = store.rows[widget.id] ?? blank(widget.id, v['title']);
     return v;
@@ -90,6 +96,10 @@ class _ProjectState extends State<Project> {
         guide != null &&
         store.history.any((p) => p['guide_id'] == guide['id'] && canRead(p));
     return [
+      if (v['saved_at'] != null)
+        hint(
+          'Showing a copy saved on ${dayOf(DateTime.fromMillisecondsSinceEpoch(v['saved_at']))}. It may be out of date. Pictures need a connection.',
+        ),
       picture(v, v['cover']),
       heading(v['title']),
       Text(
@@ -325,15 +335,33 @@ class _ProjectState extends State<Project> {
           body: SafeArea(
             child: v == null
                 ? Center(
-                    child: snapshot.hasError
-                        ? OutlinedButton(
-                            onPressed: () {
-                              future = load();
-                              refresh();
-                            },
-                            child: const Text('Project unavailable · Retry'),
-                          )
-                        : const CircularProgressIndicator(),
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children:
+                            snapshot.hasError &&
+                                snapshot.connectionState == ConnectionState.done
+                            ? [
+                                hint(Trouble.of(snapshot.error!).message),
+                                OutlinedButton(
+                                  onPressed: () {
+                                    waiting = false;
+                                    future = load();
+                                    refresh();
+                                  },
+                                  child: const Text('Retry'),
+                                ),
+                              ]
+                            : [
+                                const CircularProgressIndicator(),
+                                if (waiting)
+                                  hint(
+                                    'The server is starting. This can take a minute.',
+                                  ),
+                              ],
+                      ),
+                    ),
                   )
                 : ListView(
                     key: ValueKey(reading ? row['cursor'] : -1),

@@ -15,8 +15,10 @@ open_and_check() {
   for _ in $(seq 1 50); do
     screen="$(adb exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
     state=
-    if grep -q 'Reviewed projects will appear here\|Crochet' <<<"$screen"; then state="connected to the server"; fi
-    if grep -q 'Cannot reach the library' <<<"$screen"; then state="offline message shown, server not reached"; fi
+    # Project cards can be below the visible part of the screen, so the crafts are the sign of a connection.
+    if grep -q 'Pipe Cleaner Art' <<<"$screen" && ! grep -q 'Connecting to\|server is starting' <<<"$screen"; then state="connected, crafts shown"; fi
+    if grep -q 'You are connected' <<<"$screen"; then state="connected, no projects published"; fi
+    if grep -q 'Support code' <<<"$screen"; then state="not connected, $(grep -o 'Support code: [a-z_0-9-]*' <<<"$screen" | head -n 1)"; fi
     if grep -q 'Explore a craft' <<<"$screen" && [[ -n "$state" ]]; then
       adb exec-out screencap -p > "evidence/$1.png"
       return

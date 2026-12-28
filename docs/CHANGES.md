@@ -1,3 +1,22 @@
+# Changes from 0.3.2 to 0.3.3
+
+Reasons and evidence are in CONNECTIVITY_REPORT.md.
+
+**Server**
+- New `GET /api/v1/health/live` and `GET /api/v1/health/ready`. The older `/api/v1/health` still works.
+- A database fault returns 503 with the code `database_unavailable`. Other faults still return 500 without details.
+- Three labelled sample projects for test servers. They need `SAMPLE_PROJECTS=true`, are never visible in production, and do not switch on publishing.
+- One additive migration, `projects.sample`. The project list and detail gain the field `sample`.
+
+**App 0.3.3+6**
+- Separate message and support code for each connection problem. The server address is no longer shown.
+- Growing pauses between repeated reads. Saved catalogue for offline use.
+- Settings per environment in `mobile/config`. `mobile/server.txt` is no longer used and can be deleted.
+
+**Build**
+- The build says whether the server is missing, not ready or ready.
+- Checks start the server image and look for the sample projects.
+
 # Changes from 0.3.1 to 0.3.2
 
 The phone test showed that the app had no server to talk to. The default address existed only inside an emulator.
